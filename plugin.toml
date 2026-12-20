@@ -1,0 +1,42 @@
+# Speed Test — Teste de velocidade para Noctalia Shell
+# Port fiel de ArchGuima/omarchy-speedtest com os mesmos mostradores logarítmicos,
+# ondas no anel de pontos, ponta pulsante e partículas direcionais.
+
+id = "thiago/speedtest"
+name = "Speed Test"
+version = "1.1.1"
+plugin_api = 55
+author = "thiago"
+license = "MIT"
+icon = "gauge"
+description = "Widget minimalista de teste de velocidade de internet com dois mostradores logarítmicos (download/upload), animações direcionais, ping, jitter e histórico persistente."
+tags = ["network", "speedtest", "utility", "bar", "panel", "shortcut", "service"]
+dependencies = [
+  "python3",
+]
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 376
+height = "content"
+max_height = 560
+placement = "floating"
+position = "center"
+keyboard_focus = "on_demand"
+capture_keys = ["space", "Return"]
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"
+
+  [widget.actions]
+  middle = "none"
+
+[[shortcut]]
+id = "toggle"
+entry = "shortcut.luau"
+
+[[service]]
+id = "service"
+entry = "service.luau"
