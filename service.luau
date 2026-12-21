@@ -1,9 +1,7 @@
 --!nonstrict
--- Speed Test — headless [[service]] gerenciando o runner Cloudflare, watchdog e histórico.
+-- Speed Test — headless [[service]] gerenciando o CLI oficial Speedtest (Ookla), watchdog e histórico.
 
-local PLUGIN_DIR = noctalia.pluginDir() or ""
 local DATA_DIR = noctalia.pluginDataDir() or ""
-local RUNNER_SCRIPT = PLUGIN_DIR .. "/scripts/speedtest-runner.py"
 local HISTORY_PATH = DATA_DIR ~= "" and (DATA_DIR .. "/history.json") or ""
 local PID_PATH = DATA_DIR ~= "" and (DATA_DIR .. "/runner.pid") or ""
 
@@ -195,10 +193,33 @@ local function handleEventLine(myRunId: number, line: string)
   if myRunId ~= runId then return end
   if type(line) ~= "string" then return end
   local s = line:gsub("^%s+", ""):gsub("%s+$", "")
-  if #s == 0 or s:sub(1, 1) ~= "{" then return end
+  if #s == 0 then return end
+
+  -- Proteção contra prompt interativo de licença/GDPR do CLI da Ookla
+  if s:sub(1, 1) ~= "{" then
+    local lower = s:lower()
+    if lower:find("accept the license", 1, true) or lower:find("accept the gdpr", 1, true) then
+      runId += 1
+      lastActivityMs = 0
+      killRunner()
+      errorDetail = ""
+      errorKey = "error.license"
+      testStatus = "error"
+      publishSnapshot()
+    end
+    return
+  end
 
   local o = noctalia.json.decode(s)
   if type(o) ~= "table" then return end
+
+  if o.type == "__error__" then
+    errorDetail = ""
+    errorKey = cleanText(o.key, 64)
+    if errorKey == "" then errorKey = "error.generic" end
+    publishSnapshot()
+    return
+  end
 
   if o.type == "__exit__" then
     local code = tonumber(o.code) or 0
@@ -240,6 +261,14 @@ local function handleEventLine(myRunId: number, line: string)
     phaseProgress = clampNumber(o.upload.progress, 1)
     publishSnapshot()
   elseif o.type == "result" then
+    if type(o.server) == "table" then
+      local srvName = cleanText(o.server.name, 48)
+      local srvLoc = cleanText(o.server.location, 32)
+      if srvName ~= "" then serverName = srvName end
+      if srvLoc ~= "" then serverLocation = srvLoc end
+    end
+    local resIsp = cleanText(o.isp, 40)
+    if resIsp ~= "" then ispName = resIsp end
     if type(o.ping) == "table" then
       pingMs = clampNumber(o.ping.latency, MAX_LATENCY_MS)
       jitterMs = clampNumber(o.ping.jitter, MAX_LATENCY_MS)
@@ -281,18 +310,31 @@ local function startTest()
   lastActivityMs = noctalia.nowMs()
   publishSnapshot()
 
-  local qScript = shellQuote(RUNNER_SCRIPT)
   local qPid = shellQuote(PID_PATH)
+  local preflight = table.concat({
+    "BIN=$(command -v speedtest 2>/dev/null || true);",
+    "if [ -z \"$BIN\" ] || ! \"$BIN\" --version 2>&1 | grep -qi 'Ookla'; then",
+    "  printf '{\"type\":\"__error__\",\"key\":\"error.missing\"}\\n{\"type\":\"__exit__\",\"code\":127}\\n';",
+    "  exit 127;",
+    "fi;",
+    "CFG1=\"${XDG_CONFIG_HOME:-$HOME/.config}/ookla/speedtest-cli.json\";",
+    "CFG2=\"$HOME/.config/ookla/speedtest-cli.json\";",
+    "if ! grep -q '\"LicenseAccepted\"' \"$CFG1\" 2>/dev/null && ! grep -q '\"LicenseAccepted\"' \"$CFG2\" 2>/dev/null; then",
+    "  printf '{\"type\":\"__error__\",\"key\":\"error.license\"}\\n{\"type\":\"__exit__\",\"code\":2}\\n';",
+    "  exit 2;",
+    "fi;",
+  }, " ")
+
   local cmd
   if PID_PATH ~= "" then
     cmd = string.format(
-      "/usr/bin/python3 -u %s 2>&1 & pid=$!; printf '%%s' \"$pid\" > %s; wait \"$pid\"; rc=$?; rm -f -- %s; printf '{\"type\":\"__exit__\",\"code\":%%d}\\n' \"$rc\"",
-      qScript, qPid, qPid
+      "%s \"$BIN\" --format=jsonl --progress=yes </dev/null 2>&1 & pid=$!; printf '%%s' \"$pid\" > %s; wait \"$pid\"; rc=$?; rm -f -- %s; printf '{\"type\":\"__exit__\",\"code\":%%d}\\n' \"$rc\"",
+      preflight, qPid, qPid
     )
   else
     cmd = string.format(
-      "/usr/bin/python3 -u %s 2>&1; rc=$?; printf '{\"type\":\"__exit__\",\"code\":%%d}\\n' \"$rc\"",
-      qScript
+      "%s \"$BIN\" --format=jsonl --progress=yes </dev/null 2>&1; rc=$?; printf '{\"type\":\"__exit__\",\"code\":%%d}\\n' \"$rc\"",
+      preflight
     )
   end
 

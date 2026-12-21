@@ -4,7 +4,7 @@
 
 id = "thiago/speedtest"
 name = "Speed Test"
-version = "1.1.1"
+version = "1.2.0"
 plugin_api = 55
 author = "thiago"
 license = "MIT"
@@ -12,7 +12,7 @@ icon = "gauge"
 description = "Widget minimalista de teste de velocidade de internet com dois mostradores logarítmicos (download/upload), animações direcionais, ping, jitter e histórico persistente."
 tags = ["network", "speedtest", "utility", "bar", "panel", "shortcut", "service"]
 dependencies = [
-  "python3",
+  "speedtest",
 ]
 
 [[panel]]

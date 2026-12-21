@@ -653,7 +653,7 @@ render = function()
         key = "status-label",
         text = statusLabel(),
         fontSize = 12,
-        maxLines = 1,
+        maxLines = (testStatus == "error") and 2 or 1,
         textAlign = "center",
         color = statusColor,
       }),

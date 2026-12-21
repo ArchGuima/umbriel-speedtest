@@ -14,7 +14,7 @@ Combina renderização nativa em OpenGL ES (Luau declarativo, sem Qt nem GTK) co
 - **Dois mostradores logarítmicos lado a lado (`0 – 1 Gbps`):**
   - **Download (ciano `#22d3ee`):** arco aberto de 270° com suavização `OutCubic`, ponta luminosa pulsante, anel interno de 32 pontos com 3 ondas luminosas viajando no **sentido horário** e **14 traços radiais voando de fora para dentro**, acelerando conforme a velocidade medida.
   - **Upload (lilás `#a78bfa`):** arco aberto de 270° com suavização `OutCubic`, ponta luminosa pulsante, anel interno de 32 pontos com 3 ondas luminosas viajando no **sentido anti-horário** e **14 partículas circulares irradiando de dentro para fora**.
-- **Latência (Ping), Jitter e Metadados:** mede RTT sem carga (10 amostras com filtro de outliers), jitter, servidor Cloudflare Edge (PoP) e operadora (ISP).
+- **Latência (Ping), Jitter e Metadados:** mede latência sem carga, jitter, servidor mais próximo e operadora (ISP) utilizando o binário oficial **Speedtest CLI** instalado no sistema.
 - **Histórico persistente:** armazena até **100 medições** localmente (`history.json`) em uma tabela com **cabeçalho fixo**, **área de rolagem vertical exclusiva para as medições** (sem alterar o tamanho do painel), **linha fixa de Média** no rodapé da tabela e botão de limpeza com confirmação em dois cliques.
 - **Widget na barra + Atalho no Control Center:**
   - Ícone de velocímetro (`gauge`) na barra que pulsa suavemente a cada 700 ms durante o teste e exibe a velocidade ao vivo no tooltip.
@@ -31,7 +31,12 @@ Combina renderização nativa em OpenGL ES (Luau declarativo, sem Qt nem GTK) co
 
 - **Ambiente:** **Umbriel / Noctalia Shell `>= 5.8.0`** com suporte a **`plugin_api >= 55`** (`ui.ring`, transformações compositadas GPU `translateX`/`translateY`/`rotation`/`scale`, `panel.setNeedsFrameTick` e `noctalia.tr`).
 - **Compositor Wayland:** Umbriel (ou qualquer compositor Wayland suportado pelo Noctalia, como Hyprland, Niri, Sway, Mango, Labwc).
-- **Python 3 (`/usr/bin/python3`):** utiliza **apenas a biblioteca padrão** (`http.client`, `ssl`, `json`, `threading`, `statistics`) — não exige pacotes pip, CLI proprietária da Ookla, binários extras nem permissões `sudo`/`pkexec`.
+- **Speedtest CLI oficial (`speedtest`):** binário de linha de comando oficial da Ookla, instalado separadamente pelo usuário (não incluído nem redistribuído neste repositório).
+  - **Arch / CachyOS (AUR):** `yay -S ookla-speedtest-bin` (ou `paru -S ookla-speedtest-bin`)
+  - **Outras distribuições:** consulte a [página oficial do Speedtest CLI](https://www.speedtest.net/apps/cli).
+  - **Primeiro uso (obrigatório):** execute `speedtest` uma vez no terminal para ler e aceitar os termos de licença (EULA/GDPR) da Ookla para uso pessoal e não comercial. O plugin **não** aceita a licença automaticamente.
+
+> **Nota sobre licenciamento:** este plugin é um projeto independente sob licença MIT, sem afiliação ou endosso da Ookla. Ele apenas invoca o binário `speedtest` previamente instalado e autorizado pelo usuário no sistema.
 
 ## Instalação
 
@@ -66,7 +71,7 @@ noctalia msg panel-open thiago/speedtest:panel history
 ## Privacidade e Segurança
 
 - **Somente sob demanda:** nenhum tráfego de rede é gerado em segundo plano; as conexões ocorrem apenas quando você inicia um teste.
-- **Conexão TLS verificada:** conecta-se exclusivamente via HTTPS (`TLS 1.2+`) aos endpoints públicos da Cloudflare (`https://speed.cloudflare.com`: `/meta`, `/cdn-cgi/trace`, `/__down`, `/__up`).
+- **Execução local sob demanda:** o plugin apenas invoca o binário `speedtest` já instalado no sistema via `--format=jsonl --progress=yes`, sem exigir privilégios administrativos (`sudo`/`pkexec`).
 - **Armazenamento local privado:** o histórico fica salvo apenas localmente no diretório de dados do plugin gerenciado pelo Noctalia (`noctalia.pluginDataDir()`, permissões `0700`/`0600`), limitado a 100 registros / 256 KB.
 
 ## Estrutura do Projeto
@@ -78,8 +83,6 @@ umbriel-speedtest/
 ├── service.luau                # Serviço em background, watchdog e histórico
 ├── widget.luau                 # Widget da barra com pulso e tooltip ao vivo
 ├── shortcut.luau               # Tile para o Control Center
-├── scripts/
-│   └── speedtest-runner.py     # Medidor HTTPS/TLS (Python 3 stdlib)
 └── translations/
     ├── en.json                 # Inglês (fallback)
     ├── pt-BR.json              # Português do Brasil
